@@ -522,14 +522,14 @@ programs = {
     "MoonBit":
         {
             "url": "",
-            "setup": ["moon", "build", "--target", "js", "--source-dir", os.path.join(PARSERS_DIR, "test_moonbit_JSON"), "--target-dir", os.path.join(PARSERS_DIR, "test_moonbit_JSON", "target")],
-            "commands": ["node", os.path.join(PARSERS_DIR, "test_moonbit_JSON", "target", "js", "release", "build", "test-json.js")]
+            "setup": ["moon", "-C", os.path.join(PARSERS_DIR, "test_moonbit_JSON"), "build", "--target", "js", "--release"],
+            "commands": ["node", os.path.join(PARSERS_DIR, "test_moonbit_JSON", "_build", "js", "release", "build", "test-json.js")]
         },
     "MoonBit Core":
         {
             "url": "",
-            "setup": ["moon", "build", "--target", "js", "--source-dir", os.path.join(PARSERS_DIR, "test_moonbit_core"), "--target-dir", os.path.join(PARSERS_DIR, "test_moonbit_core", "target")],
-            "commands": ["node", os.path.join(PARSERS_DIR, "test_moonbit_core", "target", "js", "release", "build", "test-json.js")]
+            "setup": ["moon", "-C", os.path.join(PARSERS_DIR, "test_moonbit_core"), "build", "--target", "js", "--release"],
+            "commands": ["node", os.path.join(PARSERS_DIR, "test_moonbit_core", "_build", "js", "release", "build", "test-json.js")]
         }
 
 }

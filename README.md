@@ -31,6 +31,51 @@ These files contain weird structures and characters that parsers may understand 
 
 These files were used to produce `results/transform.html`.
 
+## MoonBit comparison
+
+From the repository root, run just the two MoonBit adapters, without
+running unrelated parsers or rewriting the historical `results/` reports:
+
+```sh
+moon run run_moonbit.mbtx js
+moon run run_moonbit.mbtx native wasm wasm-gc
+moon run run_moonbit.mbtx llvm  # optional: experimental nightly backend
+```
+
+The runner defaults to JS (Node.js). Wasm targets use `moonrun`. Each
+release build has a 120-second limit; each file runs in a separate process
+with a five-second limit. A crash, timeout or unexpected `y_`/`n_` outcome
+fails the run. `i_` outcomes are reported but not scored. Both adapters take
+one path, return 2 on usage or read errors, and use lossy UTF-8 decoding
+without stripping a BOM, matching the original Node input policy. This is
+not a test of strict UTF-8 validation.
+
+**What is compared:** `MoonBit Core` invokes the toolchain's JSON parser
+with default options. `MoonBit` is now a [recognition-only grammar port](parsers/test_moonbit_JSON/grammar.mbt),
+not a build of the historical package. The original Mooncakes modules
+`peter-jerry-ye/json@0.3.1` and `peter-jerry-ye/parser-combinator@0.8.1`
+(both Apache-2.0) use legacy manifests; even `json@0.4.0` cannot be
+loaded by this toolchain. The independent implementation follows their
+grammar, including full consumption, four-hex-digit escapes without
+surrogate pairing, and the distinction between `[]` and `[ ]` (likewise
+`{}` and `{ }`). It skips value construction and numeric conversion and
+limits nesting to 128 containers to fit the debug Wasm stack. Do not
+interpret these counts as measurements of the historical binaries.
+
+**2026-12-16 baseline:** moon 0.1.20261214, moonc
+v1.0.0-rc2+763180d26-nightly, Node v26.5.0. Each of the five targets above
+gave these counts on the 318 `test_parsing/` files at `1663400`:
+
+| Adapter | y accept/reject | n accept/reject | i accept/reject | Crashes | Timeouts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MoonBit (grammar port) | 95/0 | 0/188 | 30/5 | 0 | 0 |
+| MoonBit Core | 95/0 | 0/188 | 21/14 | 0 | 0 |
+
+For adapter unit tests, run `moon test --target all --deny-warn` inside
+each of `parsers/test_moonbit_JSON` and `parsers/test_moonbit_core`.
+The existing `moonbit.json` filter selects the JS builds in the general
+runner below, which **does** overwrite results.
+
 **/run_tests.py**
 
 Run all parsers with all files:

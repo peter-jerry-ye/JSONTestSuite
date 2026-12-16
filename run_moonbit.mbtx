@@ -1,0 +1,99 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn compare(
+  adapter : String,
+  target : String,
+  files : Array[String],
+) -> Bool {
+  let dir = "parsers/test_moonbit_\{adapter}"
+  @async.with_timeout(120000, () => {
+    ignore(
+      @process.run("moon", [
+        "-C", dir, "build", "--target", target, "--release", "--deny-warn",
+      ]),
+    )
+  })
+  let base = "\{dir}/_build/\{target}/release/build/test-json"
+  let (program, prefix) = match target {
+    "js" => ("node", [base + ".js"])
+    "wasm" | "wasm-gc" => ("moonrun", [base + ".wasm"])
+    _ => (base + ".exe", [])
+  }
+  let accepted = { "y": 0, "n": 0, "i": 0 }
+  let rejected = { "y": 0, "n": 0, "i": 0 }
+  let mut crashes = 0
+  let mut timeouts = 0
+  for file in files {
+    let kind = file[:1].to_owned()
+    let result = @async.with_timeout_opt(5000, () => {
+      @process.run(program, [..prefix, "test_parsing/" + file], accepted_exit_code=_ => {
+        true
+      }).exit_code
+    })
+    match result {
+      Some(0) => {
+        accepted[kind] += 1
+        if kind == "n" {
+          println("unexpected accept: \{file}")
+        }
+      }
+      Some(1) => {
+        rejected[kind] += 1
+        if kind == "y" {
+          println("unexpected reject: \{file}")
+        }
+      }
+      Some(code) => {
+        crashes += 1
+        println("crash (\{code}): \{file}")
+      }
+      None => {
+        timeouts += 1
+        println("timeout: \{file}")
+      }
+    }
+  }
+  println("\{adapter} \{target}: \{files.length()} files; accept/reject")
+  for k in ["y", "n", "i"] {
+    println("  \{k}: \{accepted[k]}/\{rejected[k]}")
+  }
+  println("  crashes: \{crashes}, timeouts: \{timeouts}")
+  crashes + timeouts + rejected["y"] + accepted["n"] == 0
+}
+
+///|
+async fn main {
+  let files = @fs.readdir("test_parsing", sort=true).filter(name => {
+    name.has_suffix(".json")
+  })
+  guard !files.is_empty() else { fail("no test files") }
+  for file in files {
+    guard file is ['y' | 'n' | 'i', '_', ..] else {
+      fail("unclassified: \{file}")
+    }
+  }
+  let args = @env.args()
+  let targets = if args.length() == 1 { ["js"] } else { args[1:].to_owned() }
+  let mut ok = true
+  for target in targets {
+    guard target is ("js" | "native" | "wasm" | "wasm-gc" | "llvm") else {
+      fail("unknown target: \{target}")
+    }
+    for adapter in ["JSON", "core"] {
+      if !compare(adapter, target, files) {
+        ok = false
+      }
+    }
+  }
+  if !ok {
+    @env.exit(2)
+  }
+}
