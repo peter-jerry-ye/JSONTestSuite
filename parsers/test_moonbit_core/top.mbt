@@ -1,21 +1,26 @@
-pub fn parse(input : String) -> Int {
-  match @json.parse(input) {
-    Ok(_) => 0
-    Err(_) => 1
+///|
+fn parse(input : String) -> Int32 {
+  try @json.parse(input) catch {
+    _ => 1
+  } noraise {
+    _ => 0
   }
 }
 
-extern "js" fn exit(i : Int) -> Unit =
-  #| (i) => require("node:process").exit(i)
+///|
+#cfg(target="js")
+let expected = 3
 
-extern "js" fn argv() -> Array[String] =
-  #| () => ({ buf : require("node:process").argv, len : 3 })
+///|
+#cfg(not(target="js"))
+let expected = 2
 
-extern "js" fn read_file_sync(file : String) -> String =
-  #| (file) => require("node:fs").readFileSync(file, "utf-8")
-
+///|
 fn main {
-  let file = argv()[2]
-  let input = read_file_sync(file)
-  exit(parse(input))
+  let args = @env.args()
+  guard args.length() == expected else { @env.exit(2) }
+  let bytes = @fs.read_file_to_bytes(args[expected - 1]) catch {
+    _ => @env.exit(2)
+  }
+  @env.exit(parse(@utf8.decode_lossy(bytes)))
 }
